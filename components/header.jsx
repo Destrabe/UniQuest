@@ -15,13 +15,13 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-100">
+    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-xs border-b border-slate-100">
       <div className="relative w-full px-4 h-15 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 text-slate-950">
-          <svg className="w-7 h-7 text-black" aria-hidden="true">
+          <svg className="w-7 h-7 text-indigo-600" aria-hidden="true">
             <use href="/sprite.svg#icon-logo" />
           </svg>
-          <span className="text-lg font-bold tracking-tight">UniQuest</span>
+          <span className="text-lg font-bold tracking-[-0.03em]">UniQuest</span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 md:absolute md:left-1/2 md:-translate-x-1/2">
@@ -33,7 +33,7 @@ export default function Header() {
                 href={href}
                 className={`relative py-2 text-sm transition-colors ${
                   isActive
-                    ? 'font-semibold text-slate-950 after:content-[""] after:absolute after:left-0 after:-bottom-1 after:w-full after:h-0.5 after:bg-slate-800'
+                    ? 'font-semibold text-indigo-600 after:content-[""] after:absolute after:left-0 after:-bottom-1 after:w-full after:h-0.5 after:bg-indigo-600 after:rounded-full'
                     : "font-medium text-slate-500 hover:text-slate-950"
                 }`}
               >
@@ -46,14 +46,14 @@ export default function Header() {
         <div className="hidden md:flex items-center gap-5">
           <Link
             href="/login"
-            className="text-sm font-semibold text-slate-800 hover:text-slate-600 transition-colors"
+            className="text-sm font-semibold text-slate-800 hover:text-indigo-600 transition-colors"
           >
             Iniciar sesión
           </Link>
 
           <Link
             href="/registro"
-            className="px-5 py-2 text-sm font-semibold text-white bg-[#0f172a] rounded-lg hover:bg-slate-800 transition-colors"
+            className="px-4 py-2 text-sm font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 rounded-lg hover:from-indigo-700 hover:to-violet-700 transition-all shadow-xs"
           >
             Registrarse
           </Link>
@@ -101,7 +101,7 @@ export default function Header() {
                   onClick={() => setMenuOpen(false)}
                   className={`text-sm py-1.5 ${
                     isActive
-                      ? "font-semibold text-slate-950"
+                      ? "font-semibold text-indigo-600"
                       : "font-medium text-slate-500"
                   }`}
                 >
@@ -115,7 +115,7 @@ export default function Header() {
             <Link
               href="/login"
               onClick={() => setMenuOpen(false)}
-              className="py-2 text-center text-sm font-semibold text-slate-800 hover:text-slate-600"
+              className="py-2 text-center text-sm font-semibold text-slate-800 hover:text-indigo-600"
             >
               Iniciar sesión
             </Link>
@@ -123,7 +123,7 @@ export default function Header() {
             <Link
               href="/registro"
               onClick={() => setMenuOpen(false)}
-              className="py-2.5 text-center text-sm font-semibold text-white bg-[#0f172a] rounded-lg hover:bg-slate-800 transition-colors"
+              className="py-2.5 text-center text-sm font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 rounded-lg hover:from-indigo-700 hover:to-violet-700 transition-all"
             >
               Registrarse
             </Link>
