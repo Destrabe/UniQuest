@@ -31,7 +31,7 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
-      <div className="w-full max-w-105white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] border border-slate-100 overflow-hidden">
+      <div className="w-full max-w-105 bg-white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] border border-slate-100 overflow-hidden">
         <div className="h-1.5 w-full bg-linear-to-r from-indigo-600 to-violet-600" />
 
         <div className="p-7 sm:p-8">

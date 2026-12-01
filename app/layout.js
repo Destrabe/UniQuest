@@ -1,27 +1,32 @@
 import { Inter } from "next/font/google";
-import Header from "@/components/header";
-import Footer from "@/components/footer";
 import "./globals.css";
+import Header from "../components/header";
+import Footer from "../components/footer";
+import CompareFloatingBar from "../components/compareFloatingBar";
+import { CompareProvider } from "../context/compareContext";
 
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
-  fallback: ["system-ui", "sans-serif"],
-  display: "swap",
+  variable: "--font-inter",
 });
 
 export const metadata = {
   title: "UniQuest",
-  description: "Plataforma de reseñas y calificación de profesores",
+  description:
+    "Descubre, evalúa y comparte tu experiencia sobre los docentes de tu universidad con total anonimato.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={inter.className}>
-      <body className="min-h-screen flex flex-col bg-white text-slate-950 antialiased">
-        <Header />
-        <main className="flex-1">{children}</main>
-        <Footer />
+    <html lang="es" className={inter.variable}>
+      <body className="font-sans antialiased bg-white text-slate-900 min-h-screen flex flex-col">
+        <CompareProvider>
+          <Header />
+          <main className="flex-1">{children}</main>
+          <Footer />
+          <CompareFloatingBar />
+        </CompareProvider>
       </body>
     </html>
   );

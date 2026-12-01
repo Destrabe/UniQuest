@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useCompare } from "../context/compareContext";
 
 const popularCourses = ["Programación I", "Base de Datos", "Matemáticas"];
 
@@ -11,7 +12,7 @@ const features = [
     title: "Califica docentes",
     description: "Tu identidad siempre permanece privada.",
     linkText: "Calificar",
-    href: "/explorar",
+    href: "/explore",
     icon: "icon-star",
     gradient: "from-indigo-500 to-violet-600",
   },
@@ -19,7 +20,7 @@ const features = [
     title: "Lee reseñas",
     description: "Información útil de estudiantes verificados.",
     linkText: "Leer reseñas",
-    href: "/explorar",
+    href: "/explore",
     icon: "icon-chat",
     gradient: "from-amber-400 to-orange-500",
   },
@@ -87,25 +88,21 @@ function StarRow() {
 export default function HomePage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [selectedIds, setSelectedIds] = useState([]);
+  const { selectedIds, toggleCompare } = useCompare();
 
   const handleSearch = (e) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) {
-      router.push("/explorar");
+      router.push("/explore");
       return;
     }
-    router.push(`/explorar?q=${encodeURIComponent(trimmed)}`);
+    router.push(`/explore?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const toggleCompare = (e, id) => {
+  const handleToggleCompare = (e, id) => {
     e.stopPropagation();
-    setSelectedIds((prev) => {
-      if (prev.includes(id)) return prev.filter((item) => item !== id);
-      if (prev.length >= 3) return prev;
-      return [...prev, id];
-    });
+    toggleCompare(id);
   };
 
   return (
@@ -167,7 +164,7 @@ export default function HomePage() {
               {popularCourses.map((course) => (
                 <Link
                   key={course}
-                  href={`/explorar?q=${encodeURIComponent(course)}`}
+                  href={`/explore?q=${encodeURIComponent(course)}`}
                   className="px-3.5 py-1 rounded-full bg-white border border-slate-200/90 text-xs font-medium text-indigo-600 shadow-2xs hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors"
                 >
                   {course}
@@ -253,13 +250,14 @@ export default function HomePage() {
           ))}
         </div>
       </section>
-      <section className="max-w-285 mx-auto px-6 sm:px-8 pt-8 pb-16">
+
+      <section className="max-w-285 mx-auto px-6 sm:px-8 pt-8 pb-24">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold tracking-[-0.02em] text-slate-950">
             Docentes destacados
           </h2>
           <Link
-            href="/explorar"
+            href="/explore"
             className="inline-flex items-center gap-1 text-[13px] font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
           >
             <span>Ver todos</span>
@@ -277,7 +275,11 @@ export default function HomePage() {
               <div
                 key={prof.id}
                 onClick={() => router.push(`/docente/${prof.id}`)}
-                className="group bg-white rounded-2xl border border-slate-200/80 px-4 sm:px-5 py-4 shadow-[0_2px_10px_rgba(15,23,42,0.02)] hover:border-indigo-300 hover:shadow-[0_6px_20px_rgba(99,102,241,0.08)] transition-all flex items-center justify-between gap-4 cursor-pointer"
+                className={`group bg-white rounded-2xl border px-4 sm:px-5 py-4 transition-all flex items-center justify-between gap-4 cursor-pointer ${
+                  isSelected
+                    ? "border-indigo-300 shadow-[0_6px_20px_rgba(99,102,241,0.08)]"
+                    : "border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.02)] hover:border-indigo-300 hover:shadow-[0_6px_20px_rgba(99,102,241,0.08)]"
+                }`}
               >
                 <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <div
@@ -322,10 +324,10 @@ export default function HomePage() {
                 <div className="flex items-center gap-3 shrink-0">
                   <button
                     type="button"
-                    onClick={(e) => toggleCompare(e, prof.id)}
+                    onClick={(e) => handleToggleCompare(e, prof.id)}
                     className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-indigo-50 border-indigo-300 text-indigo-700"
+                        ? "bg-indigo-50/70 border-indigo-300 text-indigo-600"
                         : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
                     }`}
                   >
@@ -336,7 +338,7 @@ export default function HomePage() {
                         }`}
                       />
                     </svg>
-                    <span>{isSelected ? "Comparando" : "Comparar"}</span>
+                    <span>Comparar</span>
                   </button>
 
                   <svg
