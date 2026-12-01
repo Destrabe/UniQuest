@@ -321,7 +321,7 @@ function ExploreContent() {
               return (
                 <div
                   key={prof.id}
-                  onClick={() => router.push(`/docente/${prof.id}`)}
+                  onClick={() => router.push(`/teacher/${prof.id}`)}
                   className={`group bg-white rounded-2xl border px-4 sm:px-5 py-4 transition-all flex items-center justify-between gap-4 cursor-pointer ${
                     isSelected
                       ? "border-indigo-300 shadow-[0_6px_20px_rgba(99,102,241,0.08)]"
