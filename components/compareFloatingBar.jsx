@@ -8,7 +8,7 @@ export default function CompareFloatingBar() {
   const pathname = usePathname();
   const { selectedIds, clearCompare } = useCompare();
 
-  if (selectedIds.length === 0 || pathname === "/comparar") {
+  if (selectedIds.length === 0 || pathname === "/compare") {
     return null;
   }
 
@@ -23,8 +23,8 @@ export default function CompareFloatingBar() {
 
       <button
         type="button"
-        onClick={() => router.push(`/comparar?ids=${selectedIds.join(",")}`)}
-        className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 transition-all shadow-xs cursor-pointer"
+        onClick={() => router.push(`/compare?ids=${selectedIds.join(",")}`)}
+        className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 transition-all shadow-xs cursor-pointer"
       >
         Ver comparación
       </button>

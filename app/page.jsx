@@ -28,7 +28,7 @@ const features = [
     title: "Compara y decide",
     description: "Hasta tres docentes del mismo curso.",
     linkText: "Comparar",
-    href: "/comparar",
+    href: "/compare",
     icon: "icon-compare",
     gradient: "from-emerald-400 to-teal-500",
   },
