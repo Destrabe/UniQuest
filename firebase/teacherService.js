@@ -39,19 +39,19 @@ function calculateMetrics(reviews) {
 
   const sumRating = reviews.reduce(
     (acc, item) => acc + Number(item.rating || 0),
-    0,
+    0
   );
   const sumClarity = reviews.reduce(
     (acc, item) => acc + Number(item.clarity ?? item.rating ?? 0),
-    0,
+    0
   );
   const sumMethodology = reviews.reduce(
     (acc, item) => acc + Number(item.methodology ?? item.rating ?? 0),
-    0,
+    0
   );
   const sumDifficulty = reviews.reduce(
     (acc, item) => acc + Number(item.difficulty ?? item.rating ?? 0),
-    0,
+    0
   );
 
   return {
@@ -103,7 +103,7 @@ export async function getAllTeachers() {
         ...base,
         ...metrics,
       };
-    }),
+    })
   );
 
   return teachers.sort((a, b) => b.rating - a.rating);
@@ -215,7 +215,7 @@ export async function getUserReviews(userId) {
           teacherAvatarGradient: teacher.avatarGradient,
           teacherFacultyStyle: teacher.facultyStyle,
         }));
-    }),
+    })
   );
 
   return reviewsByTeacher.flat().sort((a, b) => {
@@ -227,7 +227,7 @@ export async function getUserReviews(userId) {
 
 export async function addTeacherReview(
   teacherId,
-  { rating, clarity, methodology, difficulty, term, comment, userId },
+  { rating, clarity, methodology, difficulty, term, comment, userId, username }
 ) {
   const normalizedId = String(teacherId);
   const teacherRef = doc(db, "teachers", normalizedId);
@@ -241,6 +241,7 @@ export async function addTeacherReview(
   const numClarity = Number(clarity);
   const numMethodology = Number(methodology);
   const numDifficulty = Number(difficulty);
+  const cleanUsername = username ? String(username).trim() : null;
 
   const reviewsRef = collection(db, "teachers", normalizedId, "reviews");
   const created = await addDoc(reviewsRef, {
@@ -251,6 +252,7 @@ export async function addTeacherReview(
     term,
     comment,
     userId: userId || null,
+    username: cleanUsername,
     createdAt: serverTimestamp(),
   });
 
@@ -269,6 +271,56 @@ export async function addTeacherReview(
       term,
       comment,
       userId: userId || null,
+      username: cleanUsername,
+    },
+    metrics,
+  };
+}
+
+export async function updateTeacherReview(
+  teacherId,
+  reviewId,
+  { rating, clarity, methodology, difficulty, term, comment }
+) {
+  const normalizedTeacherId = String(teacherId);
+  const normalizedReviewId = String(reviewId);
+
+  const numRating = Number(rating);
+  const numClarity = Number(clarity);
+  const numMethodology = Number(methodology);
+  const numDifficulty = Number(difficulty);
+
+  const reviewRef = doc(
+    db,
+    "teachers",
+    normalizedTeacherId,
+    "reviews",
+    normalizedReviewId
+  );
+
+  await updateDoc(reviewRef, {
+    rating: numRating,
+    clarity: numClarity,
+    methodology: numMethodology,
+    difficulty: numDifficulty,
+    term,
+    comment,
+    updatedAt: serverTimestamp(),
+  });
+
+  const updatedReviews = await getTeacherReviews(normalizedTeacherId);
+  const metrics = calculateMetrics(updatedReviews);
+
+  await updateDoc(doc(db, "teachers", normalizedTeacherId), metrics);
+
+  return {
+    updatedFields: {
+      rating: numRating,
+      clarity: numClarity,
+      methodology: numMethodology,
+      difficulty: numDifficulty,
+      term,
+      comment,
     },
     metrics,
   };
@@ -279,24 +331,20 @@ export async function deleteTeacherReview(teacherId, reviewId) {
   const normalizedReviewId = String(reviewId);
 
   await deleteDoc(
-    doc(db, "teachers", normalizedTeacherId, "reviews", normalizedReviewId),
+    doc(db, "teachers", normalizedTeacherId, "reviews", normalizedReviewId)
   );
 
   const remaining = await getTeacherReviews(normalizedTeacherId);
   const metrics = calculateMetrics(remaining);
 
   await updateDoc(doc(db, "teachers", normalizedTeacherId), metrics);
+
+  return metrics;
 }
 
 export async function isTeacherFavorite(userId, teacherId) {
   if (!userId || !teacherId) return false;
-  const favRef = doc(
-    db,
-    "users",
-    String(userId),
-    "favorites",
-    String(teacherId),
-  );
+  const favRef = doc(db, "users", String(userId), "favorites", String(teacherId));
   const snapshot = await getDoc(favRef);
   return snapshot.exists();
 }
@@ -309,7 +357,7 @@ export async function toggleFavoriteTeacher(userId, teacherId) {
     "users",
     normalizedUserId,
     "favorites",
-    normalizedTeacherId,
+    normalizedTeacherId
   );
   const snapshot = await getDoc(favRef);
 
@@ -334,7 +382,5 @@ export async function getFavoriteTeachers(userId) {
   if (favoriteIds.length === 0) return [];
 
   const allTeachers = await getAllTeachers();
-  return allTeachers.filter((teacher) =>
-    favoriteIds.includes(String(teacher.id)),
-  );
+  return allTeachers.filter((teacher) => favoriteIds.includes(String(teacher.id)));
 }

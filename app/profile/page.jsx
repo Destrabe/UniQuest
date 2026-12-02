@@ -3,15 +3,17 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import ConfirmDeleteModal from "../../components/confirmDeleteModal";
 import ProfileSidebar from "../../components/profileSidebar";
 import { useAuth } from "../../context/authContext";
 import { useCompare } from "../../context/compareContext";
-import { getFacultyTheme } from "../../firebase/constants";
+import { academicTerms, getFacultyTheme } from "../../firebase/constants";
 import {
   deleteTeacherReview,
   getFavoriteTeachers,
   getUserReviews,
   toggleFavoriteTeacher,
+  updateTeacherReview,
 } from "../../firebase/teacherService";
 
 function RatingStars({ value, size = "w-3.5 h-3.5" }) {
@@ -78,7 +80,19 @@ function ProfileContent() {
   const [reviews, setReviews] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
-  const [deletingReviewId, setDeletingReviewId] = useState("");
+
+  const [reviewToDelete, setReviewToDelete] = useState(null);
+  const [deletingReview, setDeletingReview] = useState(false);
+
+  const [editingReview, setEditingReview] = useState(null);
+  const [draftRating, setDraftRating] = useState(5);
+  const [draftClarity, setDraftClarity] = useState(5);
+  const [draftMethodology, setDraftMethodology] = useState(5);
+  const [draftDifficulty, setDraftDifficulty] = useState(3);
+  const [draftTerm, setDraftTerm] = useState(academicTerms[0]);
+  const [draftComment, setDraftComment] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     if (
@@ -153,13 +167,71 @@ function ProfileContent() {
     });
   };
 
-  const handleDeleteReview = async (review) => {
-    setDeletingReviewId(review.id);
+  const handleOpenEditReview = (review) => {
+    setEditingReview(review);
+    setDraftRating(Number(review.rating || 5));
+    setDraftClarity(Number(review.clarity ?? review.rating ?? 5));
+    setDraftMethodology(Number(review.methodology ?? review.rating ?? 5));
+    setDraftDifficulty(Number(review.difficulty ?? 3));
+    setDraftTerm(review.term || academicTerms[0]);
+    setDraftComment(review.comment || "");
+    setEditError("");
+  };
+
+  const handleUpdateReview = async (e) => {
+    e.preventDefault();
+    if (!editingReview) return;
+
+    const trimmed = draftComment.trim();
+    if (trimmed.length < 10) {
+      setEditError("Escribe un comentario de al menos 10 caracteres.");
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError("");
+
     try {
-      await deleteTeacherReview(review.teacherId, review.id);
-      setReviews((prev) => prev.filter((item) => item.id !== review.id));
+      const result = await updateTeacherReview(
+        editingReview.teacherId,
+        editingReview.id,
+        {
+          rating: draftRating,
+          clarity: draftClarity,
+          methodology: draftMethodology,
+          difficulty: draftDifficulty,
+          term: draftTerm,
+          comment: trimmed,
+        },
+      );
+
+      setReviews((prev) =>
+        prev.map((item) =>
+          item.id === editingReview.id
+            ? { ...item, ...result.updatedFields }
+            : item,
+        ),
+      );
+      setEditingReview(null);
+    } catch {
+      setEditError("No se pudo actualizar la reseña. Revisa los permisos.");
     } finally {
-      setDeletingReviewId("");
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteReview = async () => {
+    if (!reviewToDelete || deletingReview) return;
+    setDeletingReview(true);
+
+    try {
+      await deleteTeacherReview(reviewToDelete.teacherId, reviewToDelete.id);
+      setReviews((prev) =>
+        prev.filter((item) => item.id !== reviewToDelete.id),
+      );
+      setReviewToDelete(null);
+    } finally {
+      setDeletingReview(false);
     }
   };
 
@@ -367,16 +439,21 @@ function ProfileContent() {
                           {review.comment}
                         </p>
 
-                        <div className="mt-4">
+                        <div className="mt-4 flex items-center gap-2">
                           <button
                             type="button"
-                            disabled={deletingReviewId === review.id}
-                            onClick={() => handleDeleteReview(review)}
-                            className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 disabled:opacity-50 transition-colors cursor-pointer"
+                            onClick={() => handleOpenEditReview(review)}
+                            className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors cursor-pointer"
                           >
-                            {deletingReviewId === review.id
-                              ? "Eliminando..."
-                              : "Eliminar"}
+                            Editar
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setReviewToDelete(review)}
+                            className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                          >
+                            Eliminar
                           </button>
                         </div>
                       </article>
@@ -522,6 +599,210 @@ function ProfileContent() {
           </div>
         </div>
       </div>
+
+      {editingReview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
+          <div className="w-full max-w-110 bg-white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] border border-slate-100 overflow-hidden">
+            <div className="h-1.5 w-full bg-linear-to-r from-indigo-600 to-violet-600" />
+
+            <div className="p-7 sm:p-8">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-extrabold text-slate-950 tracking-[-0.03em]">
+                    Editar reseña
+                  </h2>
+                  <p className="text-xs font-normal text-slate-400 mt-0.5">
+                    {editingReview.teacherName} · {editingReview.teacherCourse}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setEditingReview(null)}
+                  aria-label="Cerrar modal"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <svg className="w-4 h-4" aria-hidden="true">
+                    <use href="/sprite.svg#icon-close" />
+                  </svg>
+                </button>
+              </div>
+
+              <form onSubmit={handleUpdateReview} className="mt-5 space-y-4">
+                <div>
+                  <span className="block text-xs font-semibold text-slate-800 mb-2">
+                    Calificación general
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setDraftRating(star)}
+                        aria-label={`${star} estrellas`}
+                        className="p-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+                      >
+                        <svg
+                          className={`w-6 h-6 ${
+                            star <= draftRating
+                              ? "text-[#f59e0b]"
+                              : "text-slate-200"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <use href="/sprite.svg#icon-star-filled" />
+                        </svg>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label
+                      htmlFor="profile-edit-clarity"
+                      className="block text-xs font-semibold text-slate-800 mb-1"
+                    >
+                      Claridad
+                    </label>
+                    <select
+                      id="profile-edit-clarity"
+                      value={draftClarity}
+                      onChange={(e) => setDraftClarity(Number(e.target.value))}
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50/90 border border-slate-200/80 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500 cursor-pointer"
+                    >
+                      {[5, 4, 3, 2, 1].map((val) => (
+                        <option key={val} value={val}>
+                          {val} / 5
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="profile-edit-methodology"
+                      className="block text-xs font-semibold text-slate-800 mb-1"
+                    >
+                      Metodología
+                    </label>
+                    <select
+                      id="profile-edit-methodology"
+                      value={draftMethodology}
+                      onChange={(e) =>
+                        setDraftMethodology(Number(e.target.value))
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50/90 border border-slate-200/80 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500 cursor-pointer"
+                    >
+                      {[5, 4, 3, 2, 1].map((val) => (
+                        <option key={val} value={val}>
+                          {val} / 5
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="profile-edit-difficulty"
+                      className="block text-xs font-semibold text-slate-800 mb-1"
+                    >
+                      Exigencia
+                    </label>
+                    <select
+                      id="profile-edit-difficulty"
+                      value={draftDifficulty}
+                      onChange={(e) =>
+                        setDraftDifficulty(Number(e.target.value))
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50/90 border border-slate-200/80 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500 cursor-pointer"
+                    >
+                      {[5, 4, 3, 2, 1].map((val) => (
+                        <option key={val} value={val}>
+                          {val} / 5
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-edit-term"
+                    className="block text-xs font-semibold text-slate-800 mb-1.5"
+                  >
+                    Ciclo cursado
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="profile-edit-term"
+                      value={draftTerm}
+                      onChange={(e) => setDraftTerm(e.target.value)}
+                      className="w-full appearance-none px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50/90 border border-slate-200/80 text-[13px] text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500 transition-colors cursor-pointer"
+                    >
+                      {academicTerms.map((term) => (
+                        <option key={term} value={term}>
+                          {term}
+                        </option>
+                      ))}
+                    </select>
+                    <svg
+                      className="w-4 h-4 text-slate-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    >
+                      <use href="/sprite.svg#icon-chevron-down" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-edit-comment"
+                    className="block text-xs font-semibold text-slate-800 mb-1.5"
+                  >
+                    Tu experiencia
+                  </label>
+                  <textarea
+                    id="profile-edit-comment"
+                    rows={3}
+                    value={draftComment}
+                    onChange={(e) => setDraftComment(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 transition-colors resize-none"
+                  />
+                </div>
+
+                {editError && (
+                  <p className="text-xs font-medium text-rose-600">
+                    {editError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="w-full py-3 rounded-xl text-[13px] font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 transition-all shadow-xs cursor-pointer"
+                >
+                  {savingEdit ? "Guardando cambios..." : "Guardar cambios"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(reviewToDelete)}
+        itemSummary={
+          reviewToDelete
+            ? `${reviewToDelete.teacherName} · ${reviewToDelete.teacherCourse} (${reviewToDelete.term})`
+            : ""
+        }
+        loading={deletingReview}
+        onCancel={() => {
+          if (!deletingReview) setReviewToDelete(null);
+        }}
+        onConfirm={handleConfirmDeleteReview}
+      />
     </div>
   );
 }
