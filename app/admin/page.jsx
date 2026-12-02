@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import ConfirmDeleteModal from "@/components/confirmDeleteModal";
 import { useAuth } from "@/context/authContext";
 import { getAllUsers, updateUserRole } from "@/firebase/authService";
 import { facultiesList } from "@/firebase/constants";
@@ -15,20 +16,27 @@ import {
 export default function AdminPage() {
   const router = useRouter();
   const { user, isAdmin, loadingAuth } = useAuth();
+
   const [teachers, setTeachers] = useState([]);
   const [users, setUsers] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
+
   const [teacherName, setTeacherName] = useState("");
   const [teacherCourse, setTeacherCourse] = useState("");
   const [teacherFaculty, setTeacherFaculty] = useState(facultiesList[0]);
   const [formError, setFormError] = useState("");
   const [savingTeacher, setSavingTeacher] = useState(false);
+
   const [editingTeacher, setEditingTeacher] = useState(null);
   const [editName, setEditName] = useState("");
   const [editCourse, setEditCourse] = useState("");
   const [editFaculty, setEditFaculty] = useState(facultiesList[0]);
   const [editError, setEditError] = useState("");
   const [updatingTeacher, setUpdatingTeacher] = useState(false);
+
+  const [teacherToDelete, setTeacherToDelete] = useState(null);
+  const [deletingTeacher, setDeletingTeacher] = useState(false);
+
   const [updatingUid, setUpdatingUid] = useState("");
 
   useEffect(() => {
@@ -137,11 +145,19 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteTeacher = async (id) => {
+  const handleConfirmDeleteTeacher = async () => {
+    if (!teacherToDelete || deletingTeacher) return;
+    setDeletingTeacher(true);
+
     try {
-      await deleteTeacher(id);
-      setTeachers((prev) => prev.filter((item) => item.id !== id));
-    } catch {}
+      await deleteTeacher(teacherToDelete.id);
+      setTeachers((prev) =>
+        prev.filter((item) => item.id !== teacherToDelete.id),
+      );
+      setTeacherToDelete(null);
+    } finally {
+      setDeletingTeacher(false);
+    }
   };
 
   const handleToggleRole = async (targetUser) => {
@@ -318,7 +334,7 @@ export default function AdminPage() {
 
                       <button
                         type="button"
-                        onClick={() => handleDeleteTeacher(prof.id)}
+                        onClick={() => setTeacherToDelete(prof)}
                         className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
                       >
                         Eliminar
@@ -518,6 +534,22 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(teacherToDelete)}
+        title="¿Estás seguro de eliminar este docente?"
+        description="Esta acción no se puede deshacer y eliminará al docente del directorio académico."
+        itemSummary={
+          teacherToDelete
+            ? `${teacherToDelete.name} · ${teacherToDelete.course} (${teacherToDelete.faculty})`
+            : ""
+        }
+        loading={deletingTeacher}
+        onCancel={() => {
+          if (!deletingTeacher) setTeacherToDelete(null);
+        }}
+        onConfirm={handleConfirmDeleteTeacher}
+      />
     </div>
   );
 }
