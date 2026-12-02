@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useAuth } from "@/context/authContext";
+import { useAuth } from "../context/authContext";
 import LoginModal from "./loginModal";
 import RegisterModal from "./registerModal";
 
@@ -22,7 +22,7 @@ export default function Header() {
 
   const navLinks = [
     ...baseNavLinks,
-    ...(user ? [{ href: "/reviews", label: "Reseñas" }] : []),
+    ...(user ? [{ href: "/profile", label: "Perfil" }] : []),
     ...(isAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
 
@@ -39,7 +39,7 @@ export default function Header() {
   const handleLogout = async () => {
     setMenuOpen(false);
     await logout();
-    if (pathname === "/admin" || pathname === "/reviews") {
+    if (pathname === "/admin" || pathname === "/profile") {
       router.push("/");
     }
   };
@@ -87,7 +87,10 @@ export default function Header() {
               <div className="w-28 h-8 rounded-lg bg-slate-100 animate-pulse" />
             ) : user ? (
               <>
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80">
+                <Link
+                  href="/profile"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 hover:border-indigo-300 transition-colors"
+                >
                   <svg
                     className="w-3.5 h-3.5 text-indigo-600"
                     aria-hidden="true"
@@ -102,7 +105,7 @@ export default function Header() {
                       ADMIN
                     </span>
                   )}
-                </div>
+                </Link>
 
                 <button
                   type="button"
@@ -172,7 +175,11 @@ export default function Header() {
             <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
               {user ? (
                 <>
-                  <div className="flex items-center justify-between px-2 py-1">
+                  <Link
+                    href="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center justify-between px-2 py-1"
+                  >
                     <span className="text-xs font-semibold text-slate-800">
                       {displayName}
                     </span>
@@ -181,7 +188,7 @@ export default function Header() {
                         ADMIN
                       </span>
                     )}
-                  </div>
+                  </Link>
 
                   <button
                     type="button"

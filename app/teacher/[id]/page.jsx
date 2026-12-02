@@ -10,6 +10,8 @@ import {
   addTeacherReview,
   getTeacherById,
   getTeacherReviews,
+  isTeacherFavorite,
+  toggleFavoriteTeacher,
 } from "../../../firebase/teacherService";
 
 function RatingStars({ value, size = "w-3.5 h-3.5" }) {
@@ -43,6 +45,9 @@ export default function TeacherDetailPage() {
   const [professor, setProfessor] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [userReviewIds, setUserReviewIds] = useState([]);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [togglingFavorite, setTogglingFavorite] = useState(false);
+  const [actionNotice, setActionNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [draftRating, setDraftRating] = useState(5);
@@ -82,6 +87,22 @@ export default function TeacherDetailPage() {
       active = false;
     };
   }, [professorId]);
+
+  useEffect(() => {
+    if (!user || !professorId) {
+      setIsFavorite(false);
+      return;
+    }
+
+    let active = true;
+    isTeacherFavorite(user.uid, professorId).then((favState) => {
+      if (active) setIsFavorite(favState);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [user, professorId]);
 
   if (loading) {
     return (
@@ -123,7 +144,25 @@ export default function TeacherDetailPage() {
     { label: "Exigencia", value: professor.difficulty },
   ];
 
+  const handleToggleFavorite = async () => {
+    if (!user) {
+      setActionNotice("Inicia sesión para guardar docentes en favoritos.");
+      return;
+    }
+    if (togglingFavorite) return;
+
+    setActionNotice("");
+    setTogglingFavorite(true);
+    try {
+      const nextState = await toggleFavoriteTeacher(user.uid, professor.id);
+      setIsFavorite(nextState);
+    } finally {
+      setTogglingFavorite(false);
+    }
+  };
+
   const handleOpenModal = () => {
+    setActionNotice("");
     setDraftRating(5);
     setDraftClarity(5);
     setDraftMethodology(5);
@@ -235,13 +274,34 @@ export default function TeacherDetailPage() {
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleOpenModal}
                   className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 transition-all shadow-xs cursor-pointer"
                 >
                   Escribir reseña
+                </button>
+
+                <button
+                  type="button"
+                  disabled={togglingFavorite}
+                  onClick={handleToggleFavorite}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                    isFavorite
+                      ? "bg-rose-50/80 border-rose-200 text-rose-600"
+                      : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
+                  }`}
+                >
+                  <svg
+                    className={`w-3.5 h-3.5 ${
+                      isFavorite ? "text-rose-500" : "text-slate-400"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <use href="/sprite.svg#icon-heart" />
+                  </svg>
+                  <span>{isFavorite ? "En favoritos" : "Favorito"}</span>
                 </button>
 
                 <button
@@ -263,6 +323,12 @@ export default function TeacherDetailPage() {
                   <span>Comparar</span>
                 </button>
               </div>
+
+              {actionNotice && (
+                <p className="mt-2.5 text-xs font-medium text-rose-600">
+                  {actionNotice}
+                </p>
+              )}
             </div>
 
             <div className="lg:col-span-7 space-y-4">
@@ -353,7 +419,7 @@ export default function TeacherDetailPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
           <div className="w-full max-w-110 bg-white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] border border-slate-100 overflow-hidden">
             <div
-              className={`h-1.5 w-full bg-linear-to-r ${professor.avatarGradient}`}
+              className={`h-1.5 w-full bg-linear-to-r{professor.avatarGradient}`}
             />
 
             <div className="p-7 sm:p-8">

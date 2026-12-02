@@ -8,6 +8,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { getFacultyTheme } from "./constants";
@@ -18,6 +19,48 @@ function buildInitials(fullName) {
   if (parts.length === 0) return "DC";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function roundOneDecimal(value) {
+  return Math.round(value * 10) / 10;
+}
+
+function calculateMetrics(reviews) {
+  const count = reviews.length;
+  if (count === 0) {
+    return {
+      rating: 0,
+      clarity: 0,
+      methodology: 0,
+      difficulty: 0,
+      reviewsCount: 0,
+    };
+  }
+
+  const sumRating = reviews.reduce(
+    (acc, item) => acc + Number(item.rating || 0),
+    0,
+  );
+  const sumClarity = reviews.reduce(
+    (acc, item) => acc + Number(item.clarity ?? item.rating ?? 0),
+    0,
+  );
+  const sumMethodology = reviews.reduce(
+    (acc, item) => acc + Number(item.methodology ?? item.rating ?? 0),
+    0,
+  );
+  const sumDifficulty = reviews.reduce(
+    (acc, item) => acc + Number(item.difficulty ?? item.rating ?? 0),
+    0,
+  );
+
+  return {
+    rating: roundOneDecimal(sumRating / count),
+    clarity: roundOneDecimal(sumClarity / count),
+    methodology: roundOneDecimal(sumMethodology / count),
+    difficulty: roundOneDecimal(sumDifficulty / count),
+    reviewsCount: count,
+  };
 }
 
 function formatTeacherDoc(snapshot) {
@@ -39,11 +82,31 @@ function formatTeacherDoc(snapshot) {
   };
 }
 
+export async function getTeacherReviews(teacherId) {
+  const reviewsRef = collection(db, "teachers", String(teacherId), "reviews");
+  const q = query(reviewsRef, orderBy("createdAt", "desc"));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((item) => ({
+    id: item.id,
+    ...item.data(),
+  }));
+}
+
 export async function getAllTeachers() {
   const snapshot = await getDocs(collection(db, "teachers"));
-  return snapshot.docs
-    .map(formatTeacherDoc)
-    .sort((a, b) => b.rating - a.rating);
+  const teachers = await Promise.all(
+    snapshot.docs.map(async (teacherDoc) => {
+      const base = formatTeacherDoc(teacherDoc);
+      const reviews = await getTeacherReviews(teacherDoc.id);
+      const metrics = calculateMetrics(reviews);
+      return {
+        ...base,
+        ...metrics,
+      };
+    }),
+  );
+
+  return teachers.sort((a, b) => b.rating - a.rating);
 }
 
 export async function getFeaturedTeachers(limitCount = 3) {
@@ -52,9 +115,29 @@ export async function getFeaturedTeachers(limitCount = 3) {
 }
 
 export async function getTeacherById(teacherId) {
-  const snapshot = await getDoc(doc(db, "teachers", String(teacherId)));
+  const normalizedId = String(teacherId);
+  const teacherRef = doc(db, "teachers", normalizedId);
+  const snapshot = await getDoc(teacherRef);
   if (!snapshot.exists()) return null;
-  return formatTeacherDoc(snapshot);
+
+  const base = formatTeacherDoc(snapshot);
+  const reviews = await getTeacherReviews(normalizedId);
+  const metrics = calculateMetrics(reviews);
+
+  if (
+    base.reviewsCount !== metrics.reviewsCount ||
+    base.rating !== metrics.rating ||
+    base.clarity !== metrics.clarity ||
+    base.methodology !== metrics.methodology ||
+    base.difficulty !== metrics.difficulty
+  ) {
+    updateDoc(teacherRef, metrics).catch(() => {});
+  }
+
+  return {
+    ...base,
+    ...metrics,
+  };
 }
 
 export async function createTeacher({ name, course, faculty }) {
@@ -114,16 +197,6 @@ export async function deleteTeacher(teacherId) {
   await deleteDoc(doc(db, "teachers", String(teacherId)));
 }
 
-export async function getTeacherReviews(teacherId) {
-  const reviewsRef = collection(db, "teachers", String(teacherId), "reviews");
-  const q = query(reviewsRef, orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((item) => ({
-    id: item.id,
-    ...item.data(),
-  }));
-}
-
 export async function getUserReviews(userId) {
   if (!userId) return [];
   const teachers = await getAllTeachers();
@@ -152,10 +225,6 @@ export async function getUserReviews(userId) {
   });
 }
 
-function roundOneDecimal(value) {
-  return Math.round(value * 10) / 10;
-}
-
 export async function addTeacherReview(
   teacherId,
   { rating, clarity, methodology, difficulty, term, comment, userId },
@@ -168,27 +237,10 @@ export async function addTeacherReview(
     throw new Error("Docente no encontrado");
   }
 
-  const current = teacherSnap.data();
-  const oldCount = Number(current.reviewsCount || 0);
-  const newCount = oldCount + 1;
-
   const numRating = Number(rating);
   const numClarity = Number(clarity);
   const numMethodology = Number(methodology);
   const numDifficulty = Number(difficulty);
-
-  const nextRating = roundOneDecimal(
-    (Number(current.rating || 0) * oldCount + numRating) / newCount,
-  );
-  const nextClarity = roundOneDecimal(
-    (Number(current.clarity || 0) * oldCount + numClarity) / newCount,
-  );
-  const nextMethodology = roundOneDecimal(
-    (Number(current.methodology || 0) * oldCount + numMethodology) / newCount,
-  );
-  const nextDifficulty = roundOneDecimal(
-    (Number(current.difficulty || 0) * oldCount + numDifficulty) / newCount,
-  );
 
   const reviewsRef = collection(db, "teachers", normalizedId, "reviews");
   const created = await addDoc(reviewsRef, {
@@ -202,13 +254,10 @@ export async function addTeacherReview(
     createdAt: serverTimestamp(),
   });
 
-  await updateDoc(teacherRef, {
-    rating: nextRating,
-    clarity: nextClarity,
-    methodology: nextMethodology,
-    difficulty: nextDifficulty,
-    reviewsCount: newCount,
-  });
+  const updatedReviews = await getTeacherReviews(normalizedId);
+  const metrics = calculateMetrics(updatedReviews);
+
+  await updateDoc(teacherRef, metrics);
 
   return {
     review: {
@@ -221,12 +270,71 @@ export async function addTeacherReview(
       comment,
       userId: userId || null,
     },
-    metrics: {
-      rating: nextRating,
-      clarity: nextClarity,
-      methodology: nextMethodology,
-      difficulty: nextDifficulty,
-      reviewsCount: newCount,
-    },
+    metrics,
   };
+}
+
+export async function deleteTeacherReview(teacherId, reviewId) {
+  const normalizedTeacherId = String(teacherId);
+  const normalizedReviewId = String(reviewId);
+
+  await deleteDoc(
+    doc(db, "teachers", normalizedTeacherId, "reviews", normalizedReviewId),
+  );
+
+  const remaining = await getTeacherReviews(normalizedTeacherId);
+  const metrics = calculateMetrics(remaining);
+
+  await updateDoc(doc(db, "teachers", normalizedTeacherId), metrics);
+}
+
+export async function isTeacherFavorite(userId, teacherId) {
+  if (!userId || !teacherId) return false;
+  const favRef = doc(
+    db,
+    "users",
+    String(userId),
+    "favorites",
+    String(teacherId),
+  );
+  const snapshot = await getDoc(favRef);
+  return snapshot.exists();
+}
+
+export async function toggleFavoriteTeacher(userId, teacherId) {
+  const normalizedUserId = String(userId);
+  const normalizedTeacherId = String(teacherId);
+  const favRef = doc(
+    db,
+    "users",
+    normalizedUserId,
+    "favorites",
+    normalizedTeacherId,
+  );
+  const snapshot = await getDoc(favRef);
+
+  if (snapshot.exists()) {
+    await deleteDoc(favRef);
+    return false;
+  }
+
+  await setDoc(favRef, {
+    teacherId: normalizedTeacherId,
+    createdAt: serverTimestamp(),
+  });
+  return true;
+}
+
+export async function getFavoriteTeachers(userId) {
+  if (!userId) return [];
+  const favsRef = collection(db, "users", String(userId), "favorites");
+  const snapshot = await getDocs(favsRef);
+  const favoriteIds = snapshot.docs.map((item) => item.id);
+
+  if (favoriteIds.length === 0) return [];
+
+  const allTeachers = await getAllTeachers();
+  return allTeachers.filter((teacher) =>
+    favoriteIds.includes(String(teacher.id)),
+  );
 }
