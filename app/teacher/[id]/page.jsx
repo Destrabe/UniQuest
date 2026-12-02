@@ -477,7 +477,7 @@ export default function TeacherDetailPage() {
                 );
                 const authorName =
                   review.username ||
-                  (isUserReview ? currentAlias : "Estudiante verificado");
+                  (isUserReview ? currentAlias : "Estudiante");
                 const authorInitials =
                   authorName
                     .replace(/[^a-zA-Z0-9]/g, "")
@@ -526,7 +526,7 @@ export default function TeacherDetailPage() {
 
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-normal text-slate-400">
-                        {professor.course} · Estudiante verificado
+                        {professor.course}
                       </p>
 
                       {isUserReview && (
@@ -751,7 +751,7 @@ export default function TeacherDetailPage() {
                       : "Publicando..."
                     : editingReviewId
                       ? "Guardar cambios"
-                      : "Publicar reseña anónima"}
+                      : "Publicar reseña"}
                 </button>
               </form>
             </div>
