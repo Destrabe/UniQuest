@@ -1,107 +1,12 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCompare } from "../../context/compareContext";
+import { facultiesList } from "../../firebase/constants";
+import { getAllTeachers } from "../../firebase/teacherService";
 
-const professorsData = [
-  {
-    id: 1,
-    initials: "AT",
-    name: "Ana Torres",
-    course: "Matemáticas",
-    faculty: "Ingeniería",
-    facultyStyle: "bg-indigo-50 text-indigo-600",
-    avatarGradient: "from-indigo-500 to-violet-600",
-    rating: 4.8,
-    reviews: 32,
-  },
-  {
-    id: 2,
-    initials: "LP",
-    name: "Lucía Paredes",
-    course: "Anatomía Humana",
-    faculty: "Ciencias de la Salud",
-    facultyStyle: "bg-rose-50 text-rose-600",
-    avatarGradient: "from-rose-500 to-pink-600",
-    rating: 4.7,
-    reviews: 29,
-  },
-  {
-    id: 3,
-    initials: "LR",
-    name: "Luis Rojas",
-    course: "Programación I",
-    faculty: "Ingeniería",
-    facultyStyle: "bg-indigo-50 text-indigo-600",
-    avatarGradient: "from-indigo-500 to-violet-600",
-    rating: 4.6,
-    reviews: 18,
-  },
-  {
-    id: 4,
-    initials: "ML",
-    name: "María López",
-    course: "Base de Datos",
-    faculty: "Ingeniería",
-    facultyStyle: "bg-indigo-50 text-indigo-600",
-    avatarGradient: "from-indigo-500 to-violet-600",
-    rating: 4.5,
-    reviews: 27,
-  },
-  {
-    id: 5,
-    initials: "CM",
-    name: "Carlos Mendoza",
-    course: "Estadística Aplicada",
-    faculty: "Negocios",
-    facultyStyle: "bg-emerald-50 text-emerald-600",
-    avatarGradient: "from-emerald-500 to-teal-600",
-    rating: 4.4,
-    reviews: 21,
-  },
-  {
-    id: 6,
-    initials: "JS",
-    name: "Jorge Salazar",
-    course: "Comunicación Audiovisual",
-    faculty: "Comunicaciones",
-    facultyStyle: "bg-sky-50 text-sky-600",
-    avatarGradient: "from-sky-400 to-blue-500",
-    rating: 4.2,
-    reviews: 14,
-  },
-  {
-    id: 7,
-    initials: "RG",
-    name: "Rosa García",
-    course: "Principios de Algoritmos",
-    faculty: "Negocios",
-    facultyStyle: "bg-emerald-50 text-emerald-600",
-    avatarGradient: "from-emerald-500 to-teal-600",
-    rating: 3.9,
-    reviews: 25,
-  },
-  {
-    id: 8,
-    initials: "ME",
-    name: "Mauro Ezequiel",
-    course: "Programación Orientada a Objetos",
-    faculty: "Ingeniería",
-    facultyStyle: "bg-indigo-50 text-indigo-600",
-    avatarGradient: "from-indigo-500 to-violet-600",
-    rating: 3.7,
-    reviews: 27,
-  },
-];
-
-const faculties = [
-  "Todas",
-  "Ingeniería",
-  "Ciencias de la Salud",
-  "Negocios",
-  "Comunicaciones",
-];
+const faculties = ["Todas", ...facultiesList];
 
 function normalizeText(value) {
   return value
@@ -115,11 +20,27 @@ function ExploreContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
 
+  const [professorsData, setProfessorsData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState(initialQuery);
   const [selectedFaculty, setSelectedFaculty] = useState("Todas");
   const [selectedCourse, setSelectedCourse] = useState("Todos");
   const [sortBy, setSortBy] = useState("rating");
   const { selectedIds, toggleCompare } = useCompare();
+
+  useEffect(() => {
+    let active = true;
+    getAllTeachers()
+      .then((data) => {
+        if (active) setProfessorsData(data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isCourseEnabled = selectedFaculty !== "Todas";
 
@@ -129,7 +50,7 @@ function ExploreContent() {
       .filter((prof) => prof.faculty === selectedFaculty)
       .map((prof) => prof.course);
     return ["Todos", ...Array.from(new Set(courses))];
-  }, [selectedFaculty, isCourseEnabled]);
+  }, [professorsData, selectedFaculty, isCourseEnabled]);
 
   const filteredProfessors = useMemo(() => {
     const cleanQuery = normalizeText(query.trim());
@@ -152,11 +73,18 @@ function ExploreContent() {
         return matchesQuery && matchesFaculty && matchesCourse;
       })
       .sort((a, b) => {
-        if (sortBy === "reviews") return b.reviews - a.reviews;
+        if (sortBy === "reviews") return b.reviewsCount - a.reviewsCount;
         if (sortBy === "name") return a.name.localeCompare(b.name);
         return b.rating - a.rating;
       });
-  }, [query, selectedFaculty, selectedCourse, sortBy, isCourseEnabled]);
+  }, [
+    professorsData,
+    query,
+    selectedFaculty,
+    selectedCourse,
+    sortBy,
+    isCourseEnabled,
+  ]);
 
   const handleFacultyChange = (value) => {
     setSelectedFaculty(value);
@@ -314,9 +242,16 @@ function ExploreContent() {
         </div>
 
         <div className="mt-6 flex flex-col gap-3.5">
-          {filteredProfessors.length > 0 ? (
+          {loading ? (
+            [1, 2, 3, 4].map((item) => (
+              <div
+                key={item}
+                className="h-22 rounded-2xl border border-slate-200/80 bg-slate-50/70 animate-pulse"
+              />
+            ))
+          ) : filteredProfessors.length > 0 ? (
             filteredProfessors.map((prof) => {
-              const isSelected = selectedIds.includes(prof.id);
+              const isSelected = selectedIds.includes(String(prof.id));
 
               return (
                 <div
@@ -361,7 +296,7 @@ function ExploreContent() {
                             {prof.rating.toFixed(1)}
                           </span>
                           <span className="font-normal text-slate-400">
-                            · {prof.reviews} reseñas
+                            · {prof.reviewsCount} reseñas
                           </span>
                         </div>
                       </div>

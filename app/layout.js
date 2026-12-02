@@ -3,6 +3,7 @@ import "./globals.css";
 import Header from "../components/header";
 import Footer from "../components/footer";
 import CompareFloatingBar from "../components/compareFloatingBar";
+import { AuthProvider } from "../context/authContext";
 import { CompareProvider } from "../context/compareContext";
 
 const inter = Inter({
@@ -21,12 +22,14 @@ export default function RootLayout({ children }) {
   return (
     <html lang="es" className={inter.variable}>
       <body className="font-sans antialiased bg-white text-slate-900 min-h-screen flex flex-col">
-        <CompareProvider>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <CompareFloatingBar />
-        </CompareProvider>
+        <AuthProvider>
+          <CompareProvider>
+            <Header />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <CompareFloatingBar />
+          </CompareProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,20 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { loginUser } from "@/firebase/authService";
 
 export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleClose = () => {
+    setEmail("");
+    setPassword("");
+    setError("");
+    onClose();
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!normalizedEmail.endsWith("@utp.edu.pe")) {
-      setError("Ingresa un correo institucional válido (@utp.edu.pe).");
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+      setError("Ingresa un correo electrónico válido.");
       return;
     }
 
@@ -23,15 +32,22 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
       return;
     }
 
+    setSubmitting(true);
     setError("");
-    setEmail("");
-    setPassword("");
-    onClose();
+
+    try {
+      await loginUser({ email: normalizedEmail, password });
+      handleClose();
+    } catch {
+      setError("Correo o contraseña incorrectos.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
-      <div className="w-full max-w-105 bg-white rounded-2xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] border border-slate-100 overflow-hidden">
+      <div className="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden">
         <div className="h-1.5 w-full bg-linear-to-r from-indigo-600 to-violet-600" />
 
         <div className="p-7 sm:p-8">
@@ -47,7 +63,7 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label="Cerrar modal"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
             >
@@ -62,17 +78,17 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
               Iniciar sesión
             </h2>
             <p className="text-xs font-normal text-slate-400 mt-1">
-              Acceso exclusivo con credenciales institucionales UTP.
+              Ingresa con tu cuenta institucional o de administración.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
             <div>
               <label
                 htmlFor="login-email"
                 className="block text-xs font-semibold text-slate-800 mb-1.5"
               >
-                Correo institucional
+                Correo electrónico
               </label>
               <input
                 id="login-email"
@@ -80,7 +96,6 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="u12345678@utp.edu.pe"
-                required
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 transition-colors"
               />
             </div>
@@ -98,7 +113,6 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mínimo 8 caracteres"
-                required
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 transition-colors"
               />
             </div>
@@ -109,9 +123,10 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
 
             <button
               type="submit"
-              className="w-full py-3 mt-1 rounded-xl text-[13px] font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 transition-all shadow-xs cursor-pointer"
+              disabled={submitting}
+              className="w-full py-3 mt-1 rounded-xl text-[13px] font-semibold text-white bg-linear-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60 transition-all shadow-xs cursor-pointer"
             >
-              Iniciar sesión
+              {submitting ? "Ingresando..." : "Iniciar sesión"}
             </button>
           </form>
 
@@ -123,7 +138,10 @@ export default function LoginModal({ isOpen, onClose, onSwitchToRegister }) {
               ¿Aún no tienes cuenta?{" "}
               <button
                 type="button"
-                onClick={onSwitchToRegister}
+                onClick={() => {
+                  handleClose();
+                  onSwitchToRegister();
+                }}
                 className="font-semibold text-indigo-600 underline hover:text-indigo-700 cursor-pointer"
               >
                 Registrarse

@@ -1,92 +1,10 @@
 "use client";
 
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCompare } from "../../context/compareContext";
-
-const professorsData = [
-  {
-    id: 1,
-    name: "Ana Torres",
-    course: "Matemáticas",
-    rating: 4.8,
-    clarity: 4.9,
-    methodology: 4.7,
-    difficulty: 4.2,
-    reviews: 32,
-  },
-  {
-    id: 2,
-    name: "Lucía Paredes",
-    course: "Anatomía Humana",
-    rating: 4.7,
-    clarity: 4.6,
-    methodology: 4.8,
-    difficulty: 4.6,
-    reviews: 29,
-  },
-  {
-    id: 3,
-    name: "Luis Rojas",
-    course: "Programación I",
-    rating: 4.6,
-    clarity: 4.7,
-    methodology: 4.6,
-    difficulty: 3.8,
-    reviews: 18,
-  },
-  {
-    id: 4,
-    name: "María López",
-    course: "Base de Datos",
-    rating: 4.5,
-    clarity: 4.6,
-    methodology: 4.4,
-    difficulty: 4.1,
-    reviews: 27,
-  },
-  {
-    id: 5,
-    name: "Carlos Mendoza",
-    course: "Estadística Aplicada",
-    rating: 4.4,
-    clarity: 4.5,
-    methodology: 4.3,
-    difficulty: 3.9,
-    reviews: 21,
-  },
-  {
-    id: 6,
-    name: "Jorge Salazar",
-    course: "Comunicación Audiovisual",
-    rating: 4.2,
-    clarity: 4.4,
-    methodology: 4.3,
-    difficulty: 3.5,
-    reviews: 14,
-  },
-  {
-    id: 7,
-    name: "Rosa García",
-    course: "Principios de Algoritmos",
-    rating: 3.9,
-    clarity: 4.0,
-    methodology: 3.8,
-    difficulty: 4.3,
-    reviews: 25,
-  },
-  {
-    id: 8,
-    name: "Mauro Ezequiel",
-    course: "Programación Orientada a Objetos",
-    rating: 3.7,
-    clarity: 3.8,
-    methodology: 3.7,
-    difficulty: 4.5,
-    reviews: 27,
-  },
-];
+import { getAllTeachers } from "../../firebase/teacherService";
 
 const metrics = [
   { key: "rating", label: "Calificación", highlightBest: true, decimals: 1 },
@@ -98,29 +16,45 @@ const metrics = [
     decimals: 1,
   },
   { key: "difficulty", label: "Exigencia", highlightBest: false, decimals: 1 },
-  { key: "reviews", label: "Reseñas", highlightBest: true, decimals: 0 },
+  { key: "reviewsCount", label: "Reseñas", highlightBest: true, decimals: 0 },
 ];
 
 function CompareContent() {
   const searchParams = useSearchParams();
   const { selectedIds } = useCompare();
+  const [professorsData, setProfessorsData] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getAllTeachers()
+      .then((data) => {
+        if (active) setProfessorsData(data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeIds = useMemo(() => {
-    if (selectedIds.length > 0) return selectedIds;
+    if (selectedIds.length > 0) return selectedIds.map(String);
     const raw = searchParams.get("ids");
     if (!raw) return [];
     return raw
       .split(",")
-      .map((item) => Number(item))
-      .filter((num) => !Number.isNaN(num))
+      .map((item) => item.trim())
+      .filter(Boolean)
       .slice(0, 3);
   }, [selectedIds, searchParams]);
 
   const comparedProfessors = useMemo(() => {
     return activeIds
-      .map((id) => professorsData.find((prof) => prof.id === id))
+      .map((id) => professorsData.find((prof) => String(prof.id) === id))
       .filter(Boolean);
-  }, [activeIds]);
+  }, [activeIds, professorsData]);
 
   const hasEnoughProfessors = comparedProfessors.length >= 2;
 
@@ -136,7 +70,9 @@ function CompareContent() {
           </h1>
         </div>
 
-        {hasEnoughProfessors ? (
+        {loading ? (
+          <div className="mt-6 h-80 rounded-2xl border border-slate-200/80 bg-slate-50/70 animate-pulse" />
+        ) : hasEnoughProfessors ? (
           <div className="mt-6 bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-x-auto">
             <table className="w-full border-collapse text-left min-w-135">
               <thead>
