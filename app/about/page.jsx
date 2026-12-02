@@ -1,3 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getPlatformStats } from "../../firebase/teacherService";
+
 const pillars = [
   {
     title: "Nuestra misión",
@@ -21,14 +26,35 @@ const pillars = [
   },
 ];
 
-const stats = [
-  { value: "1,240", label: "reseñas verificadas" },
-  { value: "100%", label: "anónimo" },
-  { value: "4", label: "facultades" },
-  { value: "8", label: "docentes" },
-];
-
 export default function AboutPage() {
+  const [reviewsCount, setReviewsCount] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+
+    getPlatformStats()
+      .then((data) => {
+        if (active) setReviewsCount(data.reviewsCount);
+      })
+      .catch(() => {
+        if (active) setReviewsCount(0);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const stats = [
+    {
+      value: reviewsCount === null ? "—" : reviewsCount,
+      label: "reseñas verificadas",
+    },
+    { value: "100%", label: "anónimo" },
+    { value: "4", label: "facultades" },
+    { value: "8", label: "docentes" },
+  ];
+
   return (
     <div className="w-full min-h-[calc(100vh-130px)] bg-white flex flex-col justify-between">
       <section className="relative w-full overflow-hidden bg-linear-to-b from-[#f3f2ff] via-[#f8f9ff] to-white pt-8 pb-6 sm:pt-10 sm:pb-8">

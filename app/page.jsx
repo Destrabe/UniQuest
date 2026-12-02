@@ -1,9 +1,10 @@
 "use client";
 
+import { getPlatformStats } from "@/firebase/teacherService";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCompare } from "../context/compareContext";
+import { useCompare } from "@/context/compareContext";
 import { homeFeatures, popularCourses } from "@/firebase/constants";
 import { getFeaturedTeachers } from "@/firebase/teacherService";
 
@@ -28,6 +29,11 @@ export default function HomePage() {
   const [featuredProfessors, setFeaturedProfessors] = useState([]);
   const [loading, setLoading] = useState(true);
   const { selectedIds, toggleCompare } = useCompare();
+  const [reviewsCount, setReviewsCount] = useState(0);
+
+  useEffect(() => {
+    getPlatformStats().then((stats) => setReviewsCount(stats.reviewsCount));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -141,7 +147,7 @@ export default function HomePage() {
                 <p className="text-xs font-semibold text-slate-900 mt-1">
                   4.8{" "}
                   <span className="font-normal text-slate-500">
-                    · 1,240 reseñas verificadas
+                    · {reviewsCount} reseñas verificadas
                   </span>
                 </p>
               </div>
